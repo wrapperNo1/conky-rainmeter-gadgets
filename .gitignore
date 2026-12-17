@@ -1,0 +1,4 @@
+gadgets/*.conf
+gadgets/__pycache__/
+*.bak*
+*.png.tmp
