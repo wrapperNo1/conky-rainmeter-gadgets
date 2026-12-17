@@ -10,7 +10,7 @@ Coordinates, fonts, palettes, bar/graph behaviour and number formatting were por
 ## Credits
 
 - All the design belongs to **[SilverAzide](https://github.com/SilverAzide/Gadgets)** (Gadgets for Rainmeter).
-- The CPU meter goes back to **james31231**'s *All CPU Meter* for Rainmeter, which SilverAzide's version is based on.
+- The CPU meter goes back to **james31231**'s *All CPU Meter*, a Windows Desktop Gadget, which SilverAzide's Rainmeter version is based on.
 - Icons in `gadgets/img/` are taken from the original skin. See [NOTICE.md](NOTICE.md).
 
 This is an unofficial, independent port. It is not affiliated with or endorsed by either author.
