@@ -56,6 +56,13 @@ The defaults are KDE apps; change them under `actions` in `config.lua` (any shel
 `systemd-run --user` (fallback `setsid`) so restarting the gadgets does not close them. Clicks need `own_window_input_from_alpha`
 (set by the generator, X11/XWayland with a compositor): drawn pixels receive clicks, the transparent corners stay click-through.
 
+Where the apps open: on Wayland the compositor decides, and by default they appear on the monitor you clicked (the gadget one).
+On KDE Plasma, `make-gadgets.py --kwin --main X,Y` (X,Y = top-left of your main monitor) adds KWin "Remember position" rules
+for the four default apps: they first open on the main monitor, then wherever you last closed them (drag one to another
+monitor and it reopens there). Notes: the rules apply to every window of those apps, not only ones opened from a gadget;
+existing rules are not overwritten on re-runs; if you change `actions`, adjust the rules in System Settings > Window Rules.
+(KWin's "Screen" rule property was not honoured in testing on Plasma 6.8, hence position rules.)
+
 ## Limitations: this was tuned for ONE screen
 
 The layout was built for a **1366x768 secondary monitor** showing four columns of 312 px, each 748 px tall. For other screens you will have to adjust things:

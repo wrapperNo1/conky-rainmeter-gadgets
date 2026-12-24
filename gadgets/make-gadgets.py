@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Generates the six Rainmeter-"Gadgets" Conky panels.
-Usage: make-gadgets.py [--origin X,Y] [--fill [WIDTH]] [--kwin]
+Usage: make-gadgets.py [--origin X,Y] [--fill [WIDTH]] [--kwin [--main X,Y]]
   --origin X,Y   top-left of the target monitor in the global layout (default 0,0)
   --fill [WIDTH] stretch the four columns across the monitor (default width 1366) with the same 10 px margin on all sides
   --kwin         KDE Plasma/Wayland: write position/size rules to ~/.config/kwinrulesrc and reload KWin
+  --main X,Y     with --kwin: top-left of your main monitor; apps opened by a logo double-click start there (default 0,0)
 The panels are drawn by render.lua (Cairo port of SilverAzide's Gadgets v7.10 skins, same Scale values as the Windows install);
 Conky only provides the window and the 1 s tick. Positions are enforced by KWin window rules (kwinrulesrc, class conky-gadget-*)."""
 import os, sys
 D = os.path.dirname(os.path.abspath(__file__))
 OX, OY = 0, 0                            # monitor origin in the global layout (--origin X,Y)
+MX, MY = (int(v) for v in sys.argv[sys.argv.index("--main") + 1].split(",")) if "--main" in sys.argv else (0, 0)
 if "--origin" in sys.argv:
     OX, OY = (int(v) for v in sys.argv[sys.argv.index("--origin") + 1].split(","))
 # name -> (x, y, width px, height px, Scale). Four 312 px columns (the widest stock gadget), each 748 px tall (10 px margin top and bottom),
@@ -76,10 +78,37 @@ for name, (x, y, w, h, s) in PANELS.items():
 open(f"{D}/kwinrules.conf", "w").write("\n".join(rules))
 # (--kwin, KDE Plasma/Wayland only) apply position and size to the live KWin rules (kwinrulesrc keeps the other keys) and reload KWin.
 import subprocess
+# Apps opened by double-clicking a logo: KWin "Remember" position rule. They first open on the main monitor (MAIN = its
+# top-left + 200,100); after that KWin reopens each one where it was last closed. Existing rules are left alone so a
+# re-run does not reset the remembered position. Note: the rule applies to every window of these apps.
+APPS = {"systemmonitor": "plasma-systemmonitor", "nvidia": "nvidia-settings", "systemsettings": "systemsettings", "dolphin": "dolphin"}
+def app_rules(main_x, main_y):
+    def kread(group, key):
+        return subprocess.run(["kreadconfig6", "--file", "kwinrulesrc", "--group", group, "--key", key], capture_output=True, text=True).stdout.strip()
+    order = [g for g in kread("General", "Order").split(",") if g]
+    for gid, cls in APPS.items():
+        group = f"gadget-app-{gid}"
+        if not kread(group, "wmclass"):
+            for key, val in (("Description", f"Gadget app {cls}: opens on the main monitor, then where it was last closed"),
+                             ("wmclass", cls), ("wmclassmatch", "2"), ("wmclasscomplete", "false"),
+                             ("position", f"{main_x + 200},{main_y + 100}"), ("positionrule", "4")):
+                subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", group, "--key", key, val], check=True)
+        if group not in order:
+            order.append(group)
+    subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", "General", "--key", "Order", ",".join(order)], check=True)
 if "--kwin" in sys.argv:
-    for name, (x, y, w, h, s) in PANELS.items():
-        pw, ph = px(w, h, s)
-        for key, val in (("position", f"{OX + x},{OY + 10 + y}"), ("size", f"{pw},{ph}")):
-            subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", f"conky-gadget-{name}", "--key", key, val], check=True)
+    # write every key of the panel rules (from `rules` above) and list them in [General] Order so KWin uses them
+    group = None
+    for line in rules:
+        if line.startswith("[conky-gadget-"):
+            group = line[1:-1]
+        elif group and "=" in line:
+            key, val = line.split("=", 1)
+            subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", group, "--key", key, val], check=True)
+    app_rules(MX, MY)
+    order = subprocess.run(["kreadconfig6", "--file", "kwinrulesrc", "--group", "General", "--key", "Order"], capture_output=True, text=True).stdout.strip()
+    order = [g for g in order.split(",") if g]
+    order = [f"conky-gadget-{n}" for n in PANELS if f"conky-gadget-{n}" not in order] + order
+    subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", "General", "--key", "Order", ",".join(order)], check=True)
     subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"], check=False)
 print("generated", ", ".join(PANELS))
