@@ -34,6 +34,7 @@ This is an unofficial, independent port. It is not affiliated with or endorsed b
 git clone https://github.com/wrapperNo1/conky-rainmeter-gadgets ~/.config/conky/gadgets-port && cd ~/.config/conky/gadgets-port/gadgets
 $EDITOR config.lua                    # location for the weather, optional overrides
 python3 make-gadgets.py --origin 0,0  # writes the six *.conf files (position = monitor origin + layout)
+# or: python3 make-gadgets.py --origin 0,0 --fill 1920   # stretch the columns across a 1920 px wide monitor
 ./start.sh
 ```
 
@@ -46,6 +47,7 @@ The layout was built for a **1366x768 secondary monitor** showing four columns o
 
 - **Geometry**: `COLW`, `COLH`, `X0`, `TOP` and the per-panel `Scale` values at the top of `make-gadgets.py` (window size in pixels = skin units x Scale). The skin width/height in units follow from the window size, so panels adapt, but the vertical row spacing and graph heights are stretched to the window height, so extreme sizes can look off.
 - **Position**: `--origin X,Y` is the monitor's top-left corner in your global desktop layout.
+- **Full width**: `--fill [WIDTH]` spreads the four columns across a monitor of WIDTH px (default 1366) with a 10 px margin on every side; panel contents widen, fonts and heights stay the same. Without it you get four centred 312 px columns.
 - **KDE Plasma on Wayland**: KWin ignores Conky's own window positions. Run `make-gadgets.py --kwin` to write position/size window rules into `~/.config/kwinrulesrc` and reload KWin (needs `kwriteconfig6` and `qdbus6`). Other desktops use Conky's `gap_x`/`gap_y` and were not tested.
 - **Fonts and scale** match the author's Windows setup (IBM Plex Sans, Scale 1.72 to 1.95). HiDPI screens need different scales.
 - **CPU panel**: core count is auto-detected, but the 16-colour per-core palette repeats and the list was designed for about 20 threads. The icon is a generic Intel logo (no AMD variant).

@@ -49,6 +49,14 @@ local function text(x, y, s, o)
   return px, w
 end
 
+local function twidth(str, o)   -- advance width of a string without drawing it
+  o = o or {}
+  cairo_select_font_face(cr, o.cond and FACEC or FACE, CAIRO_FONT_SLANT_NORMAL, o.bold and CAIRO_FONT_WEIGHT_BOLD or CAIRO_FONT_WEIGHT_NORMAL)
+  cairo_set_font_size(cr, (o.size or 8) * 96 / 72)
+  cairo_text_extents(cr, str, te)
+  return te.x_advance
+end
+
 local imgs = {}
 local function image(name, x, y, w, h, o)
   o = o or {}
@@ -260,9 +268,10 @@ local function cpu_draw()
   local yr, yp = yl + P, yl + 2 * P
   T(10, yr, fmt(cpu.ramu) .. 'B', {col = INFO1}); T(CW / 2 + 6, yr, fmt(cpu.rama) .. 'B', {col = INFO1, align = 'c'}); T(R, yr, fmt(cpu.ramt, false, 1024, 2) .. 'B', {col = INFO1, align = 'r'})
   T(10, yp, fmt(cpu.swu) .. 'B', {col = PAGE}); T(CW / 2 + 6, yp, fmt(cpu.swf) .. 'B', {col = PAGE, align = 'c'}); T(R, yp, fmt(cpu.swt, false, 1024, 2) .. 'B', {col = PAGE, align = 'r'})
+  local mx = R - twidth('100%', {cond = true, size = fs}) - 6 - twidth('Page', {cond = true, size = fs})   -- RAM/Page label column
   local function row(y, label, pct, col)
-    bar(10, y, bw, 7, pct, col)
-    T(CW - 82, y - 5, label, {col = col, cond = true})
+    bar(10, y, mx - 4 - 10, 7, pct, col)
+    T(mx, y - 5, label, {col = col, cond = true})
     T(R, y - 5, string.format('%d%%', math.floor(pct + 0.5)), {col = col, cond = true, align = 'r'})
   end
   local yb = yp + 19
@@ -302,7 +311,9 @@ local function gpu_tick()
   push(gpu.vram, gpu.vp); push(gpu.util, gpu.util_v); push(gpu.temp, gpu.temp_v); push(gpu.fan, gpu.fan_v)
 end
 local function gpu_draw()
-  local g, R, bw = 4.8, CW - 12, CW - 96   -- g: gap under the logo block (doubled, then cut by 20 %)
+  local g, R = 4.8, CW - 12   -- g: gap under the logo block (doubled, then cut by 20 %)
+  local lx = R - twidth('100%', {cond = true}) - 6 - twidth('Usage', {cond = true})   -- label column, next to the percentages
+  local bw = lx - 4 - 10                                                              -- bars run up to the labels
   image('GPU_nvidia.png', 9, 9, 35, 35)
   text(math.max(CW / 2, 81), 5, 'GPU Meter', {size = 9, bold = true, align = 'c'})
   text(50, 20, gpu.name, {col = SUB, clip = CW - 57})
@@ -310,19 +321,19 @@ local function gpu_draw()
   text(19, 44 + g, 'Used'); text(CW / 2 + 6, 44 + g, 'Free', {align = 'c'}); text(CW - 14, 44 + g, 'Total', {align = 'r'})
   text(10, 56 + g, fmt(gpu.used) .. 'B', {col = INFO1}); text(CW / 2 + 6, 56 + g, fmt(gpu.free) .. 'B', {col = INFO1, align = 'c'}); text(R, 56 + g, fmt(gpu.total, false, 1024, 2) .. 'B', {col = INFO1, align = 'r'})
   bar(10, 73 + g, bw, 7, gpu.vp, INFO1)
-  text(CW - 82, 68 + g, 'VRAM', {col = INFO1, cond = true}); text(R, 68 + g, string.format('%d%%', math.floor(gpu.vp + 0.5)), {col = INFO1, cond = true, align = 'r'})
+  text(lx, 68 + g, 'VRAM', {col = INFO1, cond = true}); text(R, 68 + g, string.format('%d%%', math.floor(gpu.vp + 0.5)), {col = INFO1, cond = true, align = 'r'})
   text(10, 80 + g, 'Memory Clock:', {col = INFO2}); text(R, 80 + g, string.format('%d MHz', gpu.memclk), {col = INFO2, align = 'r'})
   separator(96 + g)
   text(10, 96 + g, 'GPU Temperature:', {col = GPU_PAL[1]}); text(R, 96 + g, string.format('%d °C', gpu.temp_v), {col = GPU_PAL[1], align = 'r'})
   bar(10, 113 + g, bw, 7, gpu.util_v, GPU_PAL[2])
-  text(CW - 82, 108 + g, 'GPU', {col = GPU_PAL[2], cond = true}); text(R, 108 + g, string.format('%d%%', gpu.util_v), {col = GPU_PAL[2], cond = true, align = 'r'})
+  text(lx, 108 + g, 'GPU', {col = GPU_PAL[2], cond = true}); text(R, 108 + g, string.format('%d%%', gpu.util_v), {col = GPU_PAL[2], cond = true, align = 'r'})
   for f = 1, 2 do   -- two fans on one duty value; nvidia-smi reports no RPM on Linux
     local y = 124 + g + (f - 1) * 28
     separator(y)
     text(10, y, f == 1 and 'Fan Speed:' or 'Fan 2 Speed:', {col = GPU_PAL[f + 2]})
     text(R, y, string.format('%d %%', gpu.fan_v), {col = GPU_PAL[f + 2], align = 'r'})
     bar(10, y + 17, bw, 7, gpu.fan_v, GPU_PAL[f + 2])
-    text(CW - 82, y + 12, 'Usage', {col = GPU_PAL[f + 2], cond = true}); text(R, y + 12, string.format('%d%%', gpu.fan_v), {col = GPU_PAL[f + 2], cond = true, align = 'r'})
+    text(lx, y + 12, 'Usage', {col = GPU_PAL[f + 2], cond = true}); text(R, y + 12, string.format('%d%%', gpu.fan_v), {col = GPU_PAL[f + 2], cond = true, align = 'r'})
   end
   separator(180 + g)   -- option 1 (Windows: core voltage; Linux has none, so board power draw)
   text(10, 180 + g, 'Power:', {col = GPU_PAL[4]}); text(R, 180 + g, string.format('%.0f W', gpu.power), {col = GPU_PAL[4], align = 'r'})

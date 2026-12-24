@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Generates the six Rainmeter-"Gadgets" Conky panels.
-Usage: make-gadgets.py [--origin X,Y] [--kwin] [--no-kwin]   (X,Y = top-left of the target monitor in the global layout; default 0,0)
+Usage: make-gadgets.py [--origin X,Y] [--fill [WIDTH]] [--kwin]
+  --origin X,Y   top-left of the target monitor in the global layout (default 0,0)
+  --fill [WIDTH] stretch the four columns across the monitor (default width 1366) with the same 10 px margin on all sides
+  --kwin         KDE Plasma/Wayland: write position/size rules to ~/.config/kwinrulesrc and reload KWin
 The panels are drawn by render.lua (Cairo port of SilverAzide's Gadgets v7.10 skins, same Scale values as the Windows install);
 Conky only provides the window and the 1 s tick. Positions are enforced by KWin window rules (kwinrulesrc, class conky-gadget-*)."""
 import os, sys
@@ -11,14 +14,20 @@ if "--origin" in sys.argv:
 # name -> (x, y, width px, height px, Scale). Four 312 px columns (the widest stock gadget), each 748 px tall (10 px margin top and bottom),
 # starting at x = 59 so the block is centred on a 1366x768 monitor. ADJUST COLW/COLH/X0 (and the Scales) for other screens. The skin width/height in units follow from px / Scale.
 COLW, COLH, X0 = 312, 748, 59
+EDGE = [X0 + i * COLW for i in range(5)]           # default: four fixed 312 px columns, centred
+if "--fill" in sys.argv:                           # full width: same margin left/right as top/bottom
+    i = sys.argv.index("--fill")
+    SW = int(sys.argv[i + 1]) if i + 1 < len(sys.argv) and sys.argv[i + 1].isdigit() else 1366
+    PAD = 10
+    EDGE = [PAD + round(k * (SW - 2 * PAD) / 4) for k in range(5)]
 TOP = 250   # Weather and Chronometer share this height; Network and GPU take the rest of their column
 PANELS = {
-    "drives":  (X0,              0,   COLW, COLH,       1.90),
-    "weather": (X0 + COLW,       0,   COLW, TOP,        1.95),
-    "network": (X0 + COLW,       TOP, COLW, COLH - TOP, 1.95),
-    "clock":   (X0 + 2 * COLW,   0,   COLW, TOP,        1.95),
-    "gpu":     (X0 + 2 * COLW,   TOP, COLW, COLH - TOP, 1.95),
-    "cpu":     (X0 + 3 * COLW,   0,   COLW, COLH,       1.72),
+    "drives":  (EDGE[0], 0,   EDGE[1] - EDGE[0], COLH,       1.90),
+    "weather": (EDGE[1], 0,   EDGE[2] - EDGE[1], TOP,        1.95),
+    "network": (EDGE[1], TOP, EDGE[2] - EDGE[1], COLH - TOP, 1.95),
+    "clock":   (EDGE[2], 0,   EDGE[3] - EDGE[2], TOP,        1.95),
+    "gpu":     (EDGE[2], TOP, EDGE[3] - EDGE[2], COLH - TOP, 1.95),
+    "cpu":     (EDGE[3], 0,   EDGE[4] - EDGE[3], COLH,       1.72),
 }
 
 def px(w, h, s):
