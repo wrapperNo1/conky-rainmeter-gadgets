@@ -41,6 +41,21 @@ python3 make-gadgets.py --origin 0,0  # writes the six *.conf files (position = 
 Re-run `make-gadgets.py` and `start.sh` after changing the layout. For autostart, call `start.sh` from your session (systemd user unit, KDE autostart, ...).
 Don't start Conky from a terminal session that you may close if the terminal kills its child processes; use a service or autostart entry.
 
+## Double-click actions
+
+As in the Windows gadgets (where double-clicking the CPU logo opens Task Manager or Resource Monitor), double-clicking the logo at the top left of a panel opens an app:
+
+| Panel | Default | |
+|---|---|---|
+| CPU | `plasma-systemmonitor --page-name Processes` | KDE System Monitor, Processes page |
+| GPU | `nvidia-settings` | NVIDIA control panel |
+| Network | `systemsettings kcm_networkmanagement` | KDE network connections |
+| Drives | `dolphin` | file manager |
+
+The defaults are KDE apps; change them under `actions` in `config.lua` (any shell command, `''` disables one). Apps are started with
+`systemd-run --user` (fallback `setsid`) so restarting the gadgets does not close them. Clicks need `own_window_input_from_alpha`
+(set by the generator, X11/XWayland with a compositor): drawn pixels receive clicks, the transparent corners stay click-through.
+
 ## Limitations: this was tuned for ONE screen
 
 The layout was built for a **1366x768 secondary monitor** showing four columns of 312 px, each 748 px tall. For other screens you will have to adjust things:

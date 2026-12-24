@@ -551,3 +551,42 @@ local function ck_draw()
   text(10, 107, conky_newyear(), {col = INFO1})
 end
 function conky_draw_clock() frame('clock', 1.95, ck_tick, ck_draw) end
+
+-- ================================================================ Double-click actions (like the Windows gadgets: double-click the logo)
+-- Override in config.lua: actions = {cpu = '...', gpu = '...', network = '...', drives = '...'} (shell command; '' disables).
+local ACTIONS = {
+  cpu     = 'plasma-systemmonitor --page-name Processes',   -- Task Manager equivalent
+  gpu     = 'nvidia-settings',                              -- NVIDIA control panel
+  network = 'systemsettings kcm_networkmanagement',         -- network connections
+  drives  = 'dolphin',                                      -- file manager ("This PC")
+}
+do
+  local user = (type(CFG) == 'table' and type(CFG.actions) == 'table') and CFG.actions or {}
+  for k, v in pairs(user) do ACTIONS[k] = v end
+end
+-- logo hit boxes in skin units {x, y, w, h} and the panel Scale
+local HIT = {cpu = {9, 9, 35, 35, 1.72}, gpu = {9, 9, 35, 35, 1.95}, network = {8, 7, 30, 30, 1.95}, drives = {8, 8, 17, 17, 1.9}}
+local last_click = {}
+local function launch(cmd)
+  local q = "'" .. cmd:gsub("'", "'\\''") .. "'"
+  -- systemd-run puts the app in its own scope, so restarting the gadgets does not kill it
+  os.execute('(systemd-run --user --collect --quiet sh -c ' .. q .. ' || setsid -f sh -c ' .. q .. ') >/dev/null 2>&1 &')
+end
+local function mouse(name, ev)
+  if ev.type ~= 'button_down' or (ev.button ~= 'left' and ev.button ~= 1) then return false end
+  local h = HIT[name]
+  local x, y = ev.x / h[5], ev.y / h[5]
+  if x < h[1] - 3 or x > h[1] + h[3] + 3 or y < h[2] - 3 or y > h[2] + h[4] + 3 then last_click[name] = nil; return false end
+  local t = tonumber(ev.time) or (os.time() * 1000)
+  if last_click[name] and t - last_click[name] <= 500 then
+    last_click[name] = nil
+    if ACTIONS[name] and ACTIONS[name] ~= '' then launch(ACTIONS[name]) end
+  else
+    last_click[name] = t
+  end
+  return true
+end
+function conky_mouse_cpu(ev) return mouse('cpu', ev) end
+function conky_mouse_gpu(ev) return mouse('gpu', ev) end
+function conky_mouse_network(ev) return mouse('network', ev) end
+function conky_mouse_drives(ev) return mouse('drives', ev) end
